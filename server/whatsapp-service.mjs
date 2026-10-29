@@ -123,6 +123,42 @@ const contactsMap = new Map(); // jid -> { id, name, notify }
 const groupMetadataCache = new Map(); // jid -> { subject, ... }
 const conversations = new Map(); // chatId -> conversation object
 
+// Local disk cache for conversations (preserves chats across restarts without touching Supabase)
+const authPath = path.resolve(ROOT_DIR, '.baileys_auth');
+const cacheFilePath = path.join(authPath, 'conversations_cache.json');
+
+let cacheSaveTimer = null;
+function saveConversationsToLocalDisk() {
+  if (cacheSaveTimer) clearTimeout(cacheSaveTimer);
+  cacheSaveTimer = setTimeout(() => {
+    try {
+      if (!fs.existsSync(authPath)) fs.mkdirSync(authPath, { recursive: true });
+      const data = Array.from(conversations.entries());
+      fs.writeFileSync(cacheFilePath, JSON.stringify(data), 'utf8');
+    } catch (e) {
+      console.warn('[WA-SVC] Local cache save warning:', e.message);
+    }
+  }, 2000);
+}
+
+function loadConversationsFromLocalDisk() {
+  try {
+    if (fs.existsSync(cacheFilePath)) {
+      const raw = fs.readFileSync(cacheFilePath, 'utf8');
+      const entries = JSON.parse(raw);
+      if (Array.isArray(entries)) {
+        for (const [k, v] of entries) {
+          conversations.set(k, v);
+        }
+        console.log(`[WA-SVC] 📂 Loaded ${conversations.size} conversations from local disk cache.`);
+      }
+    }
+  } catch (e) {
+    console.warn('[WA-SVC] Local cache load warning:', e.message);
+  }
+}
+loadConversationsFromLocalDisk();
+
 // Service State
 let state = {
   status: 'DISCONNECTED', // 'INITIALIZING' | 'QR_READY' | 'AUTHENTICATING' | 'READY' | 'DISCONNECTED' | 'ERROR'
@@ -663,6 +699,7 @@ async function recordMessage(msg, isHistorical = false) {
     }
 
     conversations.set(chatId, existing);
+    saveConversationsToLocalDisk();
 
     if (!isHistorical) {
       broadcastRealtime('CHAT_UPDATE', {
@@ -903,6 +940,7 @@ async function initClient() {
           messages: [],
         });
       }
+      saveConversationsToLocalDisk();
     }
 
     sock.ev.on('contacts.set', (contacts) => {
@@ -955,6 +993,7 @@ async function initClient() {
             if (u.unreadCount !== undefined) existing.unreadCount = u.unreadCount;
             if (u.conversationTimestamp) existing.timestamp = Number(u.conversationTimestamp) * 1000;
             conversations.set(cleanId, existing);
+            saveConversationsToLocalDisk();
           }
         }
       }
@@ -1494,6 +1533,7 @@ export async function handleRequest(req, res) {
       try {
         fs.rmSync(authPath, { recursive: true, force: true });
       } catch (_) {}
+      conversations.clear();
 
       // Delete database backup on explicit logout
       const db = getPrisma();
@@ -1568,6 +1608,7 @@ export async function handleRequest(req, res) {
       const cleanChatId = toChatId(chatId);
       try {
         conversations.delete(cleanChatId);
+        saveConversationsToLocalDisk();
         // DB persistence disabled — only delete from in-memory store
         broadcastRealtime('CHAT_DELETED', { chatId: cleanChatId });
         res.writeHead(200, { 'Content-Type': 'application/json' });
