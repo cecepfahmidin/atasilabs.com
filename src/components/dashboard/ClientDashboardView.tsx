@@ -838,12 +838,18 @@ export const ClientDashboardView: React.FC = () => {
                 sx={{
                   p: 1,
                   borderRadius: 2,
-                  bgcolor: signedDocs.length === signatureRequiredDocs.length ? 'rgba(16, 185, 129, 0.15)' : 'rgba(245, 158, 11, 0.15)',
+                  bgcolor:
+                    signatureRequiredDocs.length > 0 && signedDocs.length === signatureRequiredDocs.length
+                      ? 'rgba(16, 185, 129, 0.15)'
+                      : 'rgba(245, 158, 11, 0.15)',
                 }}
               >
                 <DescriptionIcon
                   sx={{
-                    color: signedDocs.length === signatureRequiredDocs.length ? '#10b981' : '#f59e0b',
+                    color:
+                      signatureRequiredDocs.length > 0 && signedDocs.length === signatureRequiredDocs.length
+                        ? '#10b981'
+                        : '#f59e0b',
                   }}
                 />
               </Box>
@@ -853,7 +859,10 @@ export const ClientDashboardView: React.FC = () => {
               sx={{
                 fontWeight: 800,
                 mb: 0.5,
-                color: signedDocs.length === signatureRequiredDocs.length ? '#10b981' : '#f59e0b',
+                color:
+                  signatureRequiredDocs.length > 0 && signedDocs.length === signatureRequiredDocs.length
+                    ? '#10b981'
+                    : '#f59e0b',
               }}
             >
               {signedDocs.length} / {signatureRequiredDocs.length}
@@ -868,10 +877,17 @@ export const ClientDashboardView: React.FC = () => {
                 display: 'block',
                 mt: 0.3,
                 lineHeight: 1.3,
-                color: pendingDocs.length > 0 ? '#f59e0b' : '#10b981',
+                color:
+                  signatureRequiredDocs.length === 0
+                    ? 'text.secondary'
+                    : pendingDocs.length > 0
+                    ? '#f59e0b'
+                    : '#10b981',
               }}
             >
-              <strong>Wajib TTD:</strong> {pendingDocs.map((d) => d.code).join(', ') || 'Lengkap ✅'}
+              {signatureRequiredDocs.length === 0
+                ? 'Menunggu TTD pihak Atasilabs'
+                : <><strong>Wajib TTD:</strong> {pendingDocs.map((d) => d.code).join(', ') || 'Lengkap ✅'}</>}
             </Typography>
           </Paper>
         </Grid>

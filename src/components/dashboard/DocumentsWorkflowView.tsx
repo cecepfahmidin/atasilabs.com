@@ -78,9 +78,9 @@ export const DocumentsWorkflowView: React.FC = () => {
 
   const searchParams = useSearchParams();
 
-  // Active Project Selection
+  // Active Project Selection (never fall back to hardcoded 'proj-1' for clients)
   const [selectedProjectId, setSelectedProjectId] = useState<string>(
-    selectedDocumentProjectId || projects[0]?.id || 'proj-1'
+    selectedDocumentProjectId || projects[0]?.id || ''
   );
 
   // Document states
@@ -107,6 +107,9 @@ export const DocumentsWorkflowView: React.FC = () => {
         setSelectedDocumentProjectId(qProjId);
       } else if (selectedDocumentProjectId && projects.some((p) => p.id === selectedDocumentProjectId)) {
         setSelectedProjectId(selectedDocumentProjectId);
+      } else if (projects.length > 0 && !projects.some((p) => p.id === selectedProjectId)) {
+        setSelectedProjectId(projects[0].id);
+        setSelectedDocumentProjectId(projects[0].id);
       }
 
       if (qDocType) {
@@ -125,7 +128,15 @@ export const DocumentsWorkflowView: React.FC = () => {
 
       setHasSyncUrlParams(true);
     }
-  }, [searchParams, projects, selectedDocumentProjectId, selectedDocumentType, hasSyncUrlParams, isFreelancerRole]);
+  }, [searchParams, projects, selectedDocumentProjectId, selectedDocumentType, hasSyncUrlParams, isFreelancerRole, selectedProjectId]);
+
+  // Keep selectedProjectId valid when projects list finishes loading
+  useEffect(() => {
+    if (projects.length > 0 && !projects.some((p) => p.id === selectedProjectId)) {
+      setSelectedProjectId(projects[0].id);
+      setSelectedDocumentProjectId(projects[0].id);
+    }
+  }, [projects, selectedProjectId, setSelectedDocumentProjectId]);
   const [cifData, setCifData] = useState<CIFData>(INITIAL_CIF_DATA[0]);
   const [rsdData, setRsdData] = useState<RSDData>(INITIAL_RSD_DATA[0]);
   const [mouData, setMouData] = useState<MoUData>(INITIAL_MOU_DATA[0]);
