@@ -41,6 +41,8 @@ const {
   downloadMediaMessage,
   jidNormalizedUser,
   Browsers,
+  fetchLatestBaileysVersion,
+  fetchLatestWaWebVersion,
 } = baileys;
 
 const pino = safeRequire('pino');
@@ -723,6 +725,8 @@ async function recordMessage(msg, isHistorical = false) {
 let sock = null;
 let isInitializing = false;
 let keepAliveTimer = null;
+let reconnectTimer = null;
+let reconnectAttempts = 0;
 
 function startKeepAlive() {
   if (keepAliveTimer) clearInterval(keepAliveTimer);
@@ -744,10 +748,38 @@ function stopKeepAlive() {
   }
 }
 
+async function resolveWaWebVersion() {
+  try {
+    if (typeof fetchLatestBaileysVersion === 'function') {
+      const res = await fetchLatestBaileysVersion();
+      if (Array.isArray(res?.version) && res.version.length === 3) {
+        return res.version;
+      }
+    }
+  } catch (e) {
+    console.warn('[WA-SVC] fetchLatestBaileysVersion failed:', e?.message || e);
+  }
+  try {
+    if (typeof fetchLatestWaWebVersion === 'function') {
+      const res = await fetchLatestWaWebVersion({});
+      if (Array.isArray(res?.version) && res.version.length === 3) {
+        return res.version;
+      }
+    }
+  } catch (e) {
+    console.warn('[WA-SVC] fetchLatestWaWebVersion failed:', e?.message || e);
+  }
+  return [2, 3000, 1058448691];
+}
+
 async function initClient() {
   if (isInitializing) {
     console.log('[WA-SVC] Initialization already in progress.');
     return;
+  }
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
   }
   isInitializing = true;
   state.status = 'INITIALIZING';
@@ -774,9 +806,12 @@ async function initClient() {
     await restoreSessionFromDb(authPath);
 
     const { state: authState, saveCreds } = await useMultiFileAuthState(authPath);
+    const waVersion = await resolveWaWebVersion();
+    console.log('[WA-SVC] Using WhatsApp Web version:', waVersion.join('.'));
     const logger = pino({ level: 'silent' });
 
     sock = makeWASocket({
+      version: waVersion,
       auth: {
         creds: authState.creds,
         keys: makeCacheableSignalKeyStore(authState.keys, logger),
@@ -803,6 +838,7 @@ async function initClient() {
       const { connection, lastDisconnect, qr } = update;
 
       if (qr) {
+        reconnectAttempts = 0;
         state.status = 'QR_READY';
         state.qrString = qr;
         try {
@@ -824,6 +860,7 @@ async function initClient() {
           broadcastStatus();
         }
       } else if (connection === 'open') {
+        reconnectAttempts = 0;
         state.status = 'READY';
         state.qrString = null;
         state.qrDataUrl = null;
@@ -857,21 +894,30 @@ async function initClient() {
         addLog(
           'SYSTEM',
           'Disconnect',
-          `Sesi WhatsApp terputus: ${lastDisconnect?.error?.message || statusCode || 'Closed'}`,
+          `Sesi WhatsApp terputus (${statusCode || 'unknown'}): ${lastDisconnect?.error?.message || 'Closed'}`,
           isLoggedOut ? 'FAILED' : 'WARNING'
         );
         broadcastStatus();
 
         if (isLoggedOut) {
-          console.log('[WA-SVC] Device logged out. Clearing Baileys session...');
+          console.log('[WA-SVC] Device logged out (401). Clearing Baileys session...');
+          reconnectAttempts = 0;
           try {
             fs.rmSync(authPath, { recursive: true, force: true });
           } catch (_) {}
+          const db = getPrisma();
+          if (db) {
+            db.customDocument.deleteMany({ where: { projectId: 'baileys_session_backup' } }).catch(() => {});
+          }
         } else {
-          console.log('[WA-SVC] Reconnecting in 3 seconds...');
-          setTimeout(() => {
+          const delayMs = Math.min(3000 * Math.pow(1.5, reconnectAttempts), 30000);
+          reconnectAttempts += 1;
+          console.log(`[WA-SVC] Reconnecting in ${Math.round(delayMs / 1000)} seconds (attempt ${reconnectAttempts})...`);
+          if (reconnectTimer) clearTimeout(reconnectTimer);
+          reconnectTimer = setTimeout(() => {
+            reconnectTimer = null;
             initClient().catch(console.error);
-          }, 3000);
+          }, delayMs);
         }
       }
     });
