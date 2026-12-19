@@ -39,7 +39,7 @@ import { CIFData, RSDData, MoUData, SPKData, BASTData, DigitalSignatureData, QAD
 import { useApp } from '../../context/AppContext';
 import { supabase } from '../../lib/supabase';
 import { generateAutoDocumentsForProject, generateQAFromRSD } from '../../lib/documentGenerator';
-import { isProjectOwnedByClient } from '../../lib/clientProjectRelation';
+import { isActiveProject, isProjectOwnedByClient } from '../../lib/clientProjectRelation';
 
 import { useSearchParams } from 'next/navigation';
 
@@ -78,9 +78,11 @@ export const DocumentsWorkflowView: React.FC = () => {
 
   const searchParams = useSearchParams();
 
-  // Active Project Selection (never fall back to hardcoded 'proj-1' for clients)
+  const getPreferredProject = () => projects.find(isActiveProject) || projects[0];
+
+  // Active Project Selection (prefer active project; never fall back to hardcoded 'proj-1')
   const [selectedProjectId, setSelectedProjectId] = useState<string>(
-    selectedDocumentProjectId || projects[0]?.id || ''
+    selectedDocumentProjectId || getPreferredProject()?.id || ''
   );
 
   // Document states
@@ -108,8 +110,11 @@ export const DocumentsWorkflowView: React.FC = () => {
       } else if (selectedDocumentProjectId && projects.some((p) => p.id === selectedDocumentProjectId)) {
         setSelectedProjectId(selectedDocumentProjectId);
       } else if (projects.length > 0 && !projects.some((p) => p.id === selectedProjectId)) {
-        setSelectedProjectId(projects[0].id);
-        setSelectedDocumentProjectId(projects[0].id);
+        const preferred = getPreferredProject();
+        if (preferred) {
+          setSelectedProjectId(preferred.id);
+          setSelectedDocumentProjectId(preferred.id);
+        }
       }
 
       if (qDocType) {
@@ -130,11 +135,14 @@ export const DocumentsWorkflowView: React.FC = () => {
     }
   }, [searchParams, projects, selectedDocumentProjectId, selectedDocumentType, hasSyncUrlParams, isFreelancerRole, selectedProjectId]);
 
-  // Keep selectedProjectId valid when projects list finishes loading
+  // Keep selectedProjectId valid when projects list finishes loading (prefer active project)
   useEffect(() => {
     if (projects.length > 0 && !projects.some((p) => p.id === selectedProjectId)) {
-      setSelectedProjectId(projects[0].id);
-      setSelectedDocumentProjectId(projects[0].id);
+      const preferred = projects.find(isActiveProject) || projects[0];
+      if (preferred) {
+        setSelectedProjectId(preferred.id);
+        setSelectedDocumentProjectId(preferred.id);
+      }
     }
   }, [projects, selectedProjectId, setSelectedDocumentProjectId]);
   const [cifData, setCifData] = useState<CIFData>(INITIAL_CIF_DATA[0]);
