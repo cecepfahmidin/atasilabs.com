@@ -168,6 +168,7 @@ let state = {
   qrDataUrl: null,
   info: null,
   error: null,
+  waWebVersion: null,
   startedAt: new Date().toISOString(),
   logs: [],
 };
@@ -807,7 +808,9 @@ async function initClient() {
 
     const { state: authState, saveCreds } = await useMultiFileAuthState(authPath);
     const waVersion = await resolveWaWebVersion();
-    console.log('[WA-SVC] Using WhatsApp Web version:', waVersion.join('.'));
+    state.waWebVersion = waVersion.join('.');
+    console.log('[WA-SVC] Using WhatsApp Web version:', state.waWebVersion);
+    addLog('SYSTEM', 'Version', `Menggunakan protokol WhatsApp Web v${state.waWebVersion}`, 'INFO');
     const logger = pino({ level: 'silent' });
 
     sock = makeWASocket({
@@ -1241,6 +1244,7 @@ export async function handleRequest(req, res) {
           logs: state.logs.slice(0, 50),
           uptime: process.uptime(),
           startedAt: state.startedAt,
+          waWebVersion: state.waWebVersion,
           engine: 'Baileys',
         })
       );
