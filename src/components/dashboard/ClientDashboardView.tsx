@@ -72,6 +72,7 @@ import { useApp } from '../../context/AppContext';
 import { supabase } from '../../lib/supabase';
 import { ClientProject, DigitalSignatureData, DocumentType, ProjectPaymentRecord } from '../../types';
 import { IPW_STAGES_LIST, IPW_STAGES_CONFIG, getStageFromProgress } from '../../lib/ipwStages';
+import { isNonArchivedProject, isProjectOwnedByClient } from '../../lib/clientProjectRelation';
 import { generateAutoDocumentsForProject } from '../../lib/documentGenerator';
 import { SignatureDialog } from './SignatureDialog';
 
@@ -92,18 +93,7 @@ export const ClientDashboardView: React.FC = () => {
   // Filter projects available to the client
   const availableProjects = useMemo(() => {
     if (isClientRole) {
-      const emailLower = currentUser?.email?.toLowerCase();
-      const compLower = currentUser?.company?.toLowerCase();
-      const nameLower = currentUser?.name?.toLowerCase();
-
-      return projects.filter((p) => {
-        const matchesClient =
-          (emailLower && p.clientEmail?.toLowerCase() === emailLower) ||
-          (compLower && p.clientName?.toLowerCase().includes(compLower)) ||
-          (nameLower && p.clientName?.toLowerCase().includes(nameLower));
-
-        return matchesClient && !p.isArchived && p.status !== 'ARCHIVED';
-      });
+      return projects.filter((p) => isProjectOwnedByClient(p, currentUser) && isNonArchivedProject(p));
     }
     return projects;
   }, [projects, currentUser, isClientRole]);

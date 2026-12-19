@@ -39,6 +39,7 @@ import { CIFData, RSDData, MoUData, SPKData, BASTData, DigitalSignatureData, QAD
 import { useApp } from '../../context/AppContext';
 import { supabase } from '../../lib/supabase';
 import { generateAutoDocumentsForProject, generateQAFromRSD } from '../../lib/documentGenerator';
+import { isProjectOwnedByClient } from '../../lib/clientProjectRelation';
 
 import { useSearchParams } from 'next/navigation';
 
@@ -59,17 +60,7 @@ export const DocumentsWorkflowView: React.FC = () => {
 
   const projects = useMemo(() => {
     if (isClientRole) {
-      const emailLower = currentUser?.email?.toLowerCase();
-      const compLower = currentUser?.company?.toLowerCase();
-      const nameLower = currentUser?.name?.toLowerCase();
-
-      return rawProjects.filter((p) => {
-        return (
-          (emailLower && p.clientEmail?.toLowerCase() === emailLower) ||
-          (compLower && p.clientName?.toLowerCase().includes(compLower)) ||
-          (nameLower && p.clientName?.toLowerCase().includes(nameLower))
-        );
-      });
+      return rawProjects.filter((p) => isProjectOwnedByClient(p, currentUser));
     }
 
     if (isFreelancerRole) {

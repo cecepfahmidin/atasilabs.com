@@ -1153,26 +1153,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Projects CRUD
   const addProject = async (proj: Omit<ClientProject, 'id' | 'createdAt' | 'updatedAt'>): Promise<ClientProject> => {
     const now = new Date().toISOString();
-    const tempProj: ClientProject = {
-      ...proj,
-      id: `proj-${Date.now()}`,
-      createdAt: now,
-      updatedAt: now,
-    };
-    saveProjects((prev) => [tempProj, ...prev]);
+    let resolvedClientId: string | null = proj.clientId || null;
 
-    // Auto-create CLIENT user if clientEmail does not exist in users list
+    // Resolve or auto-create CLIENT user in DB if clientEmail is provided
     let createdClientEmail = '';
-    if (proj.clientEmail && proj.clientEmail.trim()) {
+    if (!resolvedClientId && proj.clientEmail && proj.clientEmail.trim()) {
       const emailLower = proj.clientEmail.trim().toLowerCase();
       const existingUser = users.find((u) => u.email.toLowerCase() === emailLower);
-      if (!existingUser) {
+      if (existingUser) {
+        resolvedClientId = existingUser.id;
+      } else {
         createdClientEmail = proj.clientEmail.trim();
+        const newClientId = `usr-client-${Date.now()}`;
         const newClientUser: User = {
-          id: `usr-client-${Date.now()}`,
+          id: newClientId,
           email: createdClientEmail,
           name: proj.clientName.trim() || createdClientEmail.split('@')[0],
           company: proj.clientCompany || proj.clientName.trim(),
+          phone: proj.clientPhone || '',
           role: 'CLIENT',
           status: 'ACTIVE',
           password: 'joinatasilabs',
@@ -1180,6 +1178,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           createdAt: now,
         };
         saveUsers((prev) => [...prev, newClientUser]);
+        resolvedClientId = newClientId;
+
+        // Persist CLIENT user to Database BEFORE creating project with FK clientId
+        try {
+          const userRes = await fetch('/api/users', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(newClientUser),
+          });
+          const userData = await userRes.json();
+          if (userData.success && userData.data?.id) {
+            resolvedClientId = userData.data.id;
+            saveUsers((prev) =>
+              prev.map((u) => (u.email.toLowerCase() === emailLower ? userData.data : u))
+            );
+          }
+        } catch (userErr) {
+          console.error('Auto persist client user to DB error:', userErr);
+        }
 
         // Attempt Supabase Auth registration
         try {
@@ -1199,6 +1216,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
     }
 
+    const tempProj: ClientProject = {
+      ...proj,
+      clientId: resolvedClientId,
+      id: `proj-${Date.now()}`,
+      createdAt: now,
+      updatedAt: now,
+    };
+    saveProjects((prev) => [tempProj, ...prev]);
+
     // Automatically generate 5 official documents (CIF, RSD, MoU, SPK, BAST) and lock them for this project
     try {
       const autoDocs = generateAutoDocumentsForProject(tempProj);
@@ -1215,7 +1241,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const res = await fetch('/api/projects', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...proj, id: tempProj.id }),
+        body: JSON.stringify({ ...proj, id: tempProj.id, clientId: resolvedClientId }),
       });
       const data = await res.json();
       if (data.success && data.data && !data.fallback) {

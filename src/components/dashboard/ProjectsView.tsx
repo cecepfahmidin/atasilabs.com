@@ -52,6 +52,7 @@ import { useApp } from '../../context/AppContext';
 import { CardSkeletonGrid } from '../common/SkeletonLoader';
 import { ClientProject, ProjectStatus, IPWStage } from '../../types';
 import { IPW_STAGES_CONFIG, IPW_STAGES_LIST, getStageFromProgress } from '../../lib/ipwStages';
+import { findClientUserForProject, isNonArchivedProject, isProjectOwnedByClient } from '../../lib/clientProjectRelation';
 
 export const ProjectsView: React.FC = () => {
   const theme = useTheme();
@@ -76,20 +77,11 @@ export const ProjectsView: React.FC = () => {
   const isReadOnly = isClientRole || isFreelancerRole;
   const [filterStatus, setFilterStatus] = useState<'ALL' | 'ACTIVE' | 'COMPLETED' | 'ARCHIVED'>('ALL');
 
+  const clientUsers = useMemo(() => users.filter((u) => u && u.role === 'CLIENT'), [users]);
+
   const baseProjects = useMemo(() => {
     if (isClientRole) {
-      const emailLower = currentUser?.email?.toLowerCase();
-      const compLower = currentUser?.company?.toLowerCase();
-      const nameLower = currentUser?.name?.toLowerCase();
-
-      return rawProjects.filter((p) => {
-        const matchesClient =
-          (emailLower && p.clientEmail?.toLowerCase() === emailLower) ||
-          (compLower && p.clientName?.toLowerCase().includes(compLower)) ||
-          (nameLower && p.clientName?.toLowerCase().includes(nameLower));
-
-        return matchesClient && !p.isArchived && p.status !== 'ARCHIVED';
-      });
+      return rawProjects.filter((p) => isProjectOwnedByClient(p, currentUser) && isNonArchivedProject(p));
     }
 
     if (isFreelancerRole) {
@@ -254,9 +246,11 @@ export const ProjectsView: React.FC = () => {
 
   // Form State
   const [formData, setFormData] = useState({
+    clientId: '' as string,
     clientName: '',
     clientEmail: '',
     clientPhone: '',
+    clientCompany: '',
     title: '',
     description: '',
     deadline: '',
@@ -282,12 +276,14 @@ export const ProjectsView: React.FC = () => {
     setEditingProj(null);
     const defaultTier = pricingTiers[1] || pricingTiers[0];
     setFormData({
+      clientId: '',
       clientName: '',
       clientEmail: '',
       clientPhone: '',
+      clientCompany: '',
       title: '',
       description: '',
-      deadline: '2024-05-30',
+      deadline: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
       budget: defaultTier ? defaultTier.price : 25000000,
       tierNumber: (defaultTier ? defaultTier.tierNumber : 2) as 1 | 2 | 3 | 4 | 5,
       progress: 15,
@@ -303,10 +299,13 @@ export const ProjectsView: React.FC = () => {
     setEditingProj(proj);
     const stageCfg = getStageFromProgress(proj.progress, proj.ipwStage);
     const matchedTier = pricingTiers.find((t) => t.price === proj.budget) || pricingTiers.find((t) => t.tierNumber === proj.tierNumber);
+    const matchedClient = findClientUserForProject(proj, users);
     setFormData({
+      clientId: proj.clientId || matchedClient?.id || '',
       clientName: proj.clientName,
       clientEmail: proj.clientEmail,
       clientPhone: proj.clientPhone || '',
+      clientCompany: proj.clientCompany || '',
       title: proj.title,
       description: proj.description,
       deadline: proj.deadline,
@@ -342,6 +341,7 @@ export const ProjectsView: React.FC = () => {
 
     const payload = {
       ...formData,
+      clientId: formData.clientId || null,
       budget: Number(formData.budget) || 0,
       tierNumber: formData.tierNumber,
     };
@@ -1034,6 +1034,29 @@ export const ProjectsView: React.FC = () => {
                           <Typography variant="subtitle2" noWrap sx={{ fontWeight: 800, fontSize: { xs: '0.8rem', sm: '0.88rem' }, mt: 0.3 }}>
                             {proj.clientName}
                           </Typography>
+                          {(() => {
+                            const linkedClient = findClientUserForProject(proj, users);
+                            if (!linkedClient) return null;
+                            return (
+                              <Tooltip title={`Terhubung ke akun user klien: ${linkedClient.email}`} arrow>
+                                <Chip
+                                  icon={<PersonIcon sx={{ fontSize: '12px !important' }} />}
+                                  label={linkedClient.email}
+                                  size="small"
+                                  color="success"
+                                  variant="outlined"
+                                  sx={{
+                                    mt: 0.5,
+                                    height: 20,
+                                    maxWidth: '100%',
+                                    fontSize: '0.62rem',
+                                    fontWeight: 700,
+                                    '& .MuiChip-label': { overflow: 'hidden', textOverflow: 'ellipsis' },
+                                  }}
+                                />
+                              </Tooltip>
+                            );
+                          })()}
                           {proj.clientPhone && (
                             <Box
                               component="a"
@@ -1404,6 +1427,57 @@ export const ProjectsView: React.FC = () => {
                         <Typography variant="body2" sx={{ fontWeight: 700 }}>
                           {stg.label} ({stg.progressPercent}%)
                         </Typography>
+                      </Box>
+                    </MenuItem>
+                  ))}
+                </TextField>
+              </Grid>
+
+              <Grid size={12}>
+                <TextField
+                  select
+                  fullWidth
+                  label="Relasikan dengan Akun User Klien (Opsional)"
+                  value={formData.clientId || ''}
+                  onChange={(e) => {
+                    const selectedId = e.target.value;
+                    if (!selectedId) {
+                      setFormData((prev) => ({ ...prev, clientId: '' }));
+                      return;
+                    }
+                    const selUser = clientUsers.find((u) => u.id === selectedId);
+                    if (selUser) {
+                      setFormData((prev) => ({
+                        ...prev,
+                        clientId: selUser.id,
+                        clientName: selUser.company || selUser.name,
+                        clientEmail: selUser.email,
+                        clientPhone: selUser.phone || prev.clientPhone,
+                        clientCompany: selUser.company || prev.clientCompany,
+                      }));
+                    }
+                  }}
+                  helperText={
+                    clientUsers.length > 0
+                      ? 'Pilih akun klien terdaftar agar proyek otomatis tampil di portal klien tersebut. Jika dikosongkan dan email diisi, akun klien baru akan dibuat otomatis.'
+                      : 'Belum ada akun user dengan role CLIENT. Isi data klien di bawah (jika email diisi, akun klien otomatis dibuat).'
+                  }
+                >
+                  <MenuItem value="">
+                    <em>-- Klien Baru / Input Manual --</em>
+                  </MenuItem>
+                  {clientUsers.map((u) => (
+                    <MenuItem key={u.id} value={u.id}>
+                      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+                        <Box>
+                          <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                            {u.name}{u.company ? ` — ${u.company}` : ''}
+                          </Typography>
+                          <Typography variant="caption" color="text.secondary">
+                            {u.email}
+                          </Typography>
+                        </Box>
+                        <Chip label="CLIENT" size="small" color="success" sx={{ height: 20, fontSize: '0.65rem', fontWeight: 800, ml: 1 }} />
                       </Box>
                     </MenuItem>
                   ))}

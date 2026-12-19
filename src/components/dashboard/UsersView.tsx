@@ -62,6 +62,7 @@ import {
 import { useApp } from '../../context/AppContext';
 import { User, UserRole } from '../../types';
 import { ROLE_CONFIGS, hasPermission } from '../../lib/rbac';
+import { getClientActiveProjects } from '../../lib/clientProjectRelation';
 import { supabase } from '../../lib/supabase';
 
 const PRESET_AVATARS = [
@@ -74,6 +75,7 @@ export const UsersView: React.FC = () => {
   const theme = useTheme();
   const {
     users,
+    projects,
     addUser,
     updateUser,
     deleteUser,
@@ -82,6 +84,7 @@ export const UsersView: React.FC = () => {
     updateRolePermission,
     resetRolePermissionsToDefault,
     hasRolePermission,
+    setDashboardTab,
   } = useApp();
 
   const [activeTab, setActiveTab] = useState<'users' | 'matrix'>('users');
@@ -429,6 +432,7 @@ export const UsersView: React.FC = () => {
                   <TableCell sx={{ fontWeight: 700 }}>Pengguna & Email</TableCell>
                   <TableCell sx={{ fontWeight: 700 }}>Role RBAC</TableCell>
                   <TableCell sx={{ fontWeight: 700 }}>Organisasi / Perusahaan</TableCell>
+                  <TableCell sx={{ fontWeight: 700 }}>Proyek Aktif</TableCell>
                   <TableCell sx={{ fontWeight: 700 }}>Kontak Phone</TableCell>
                   <TableCell sx={{ fontWeight: 700 }}>Status</TableCell>
                   <TableCell align="right" sx={{ fontWeight: 700 }}>Aksi</TableCell>
@@ -437,7 +441,7 @@ export const UsersView: React.FC = () => {
               <TableBody>
                 {filteredUsers.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={6} align="center" sx={{ py: 6 }}>
+                    <TableCell colSpan={7} align="center" sx={{ py: 6 }}>
                       <Typography variant="body2" color="text.secondary">
                         Tidak ada pengguna yang cocok dengan kriteria pencarian.
                       </Typography>
@@ -480,6 +484,48 @@ export const UsersView: React.FC = () => {
                           <Typography variant="body2" sx={{ fontWeight: 500 }}>
                             {u.company || '-'}
                           </Typography>
+                        </TableCell>
+
+                        <TableCell>
+                          {u.role === 'CLIENT' ? (() => {
+                            const activeProjs = getClientActiveProjects(projects, u);
+                            if (activeProjs.length === 0) {
+                              return (
+                                <Typography variant="caption" color="text.secondary">
+                                  Belum ada proyek aktif
+                                </Typography>
+                              );
+                            }
+                            return (
+                              <Stack spacing={0.5} sx={{ maxWidth: 220 }}>
+                                {activeProjs.slice(0, 2).map((p) => (
+                                  <Tooltip key={p.id} title={`${p.title} (${p.progress}%) — klik untuk buka Proyek`} arrow>
+                                    <Chip
+                                      label={`${p.title} (${p.progress}%)`}
+                                      size="small"
+                                      color="info"
+                                      variant="outlined"
+                                      onClick={() => setDashboardTab('projects')}
+                                      sx={{
+                                        cursor: 'pointer',
+                                        fontWeight: 700,
+                                        fontSize: '0.68rem',
+                                        justifyContent: 'flex-start',
+                                        '& .MuiChip-label': { overflow: 'hidden', textOverflow: 'ellipsis' },
+                                      }}
+                                    />
+                                  </Tooltip>
+                                ))}
+                                {activeProjs.length > 2 && (
+                                  <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
+                                    +{activeProjs.length - 2} proyek aktif lainnya
+                                  </Typography>
+                                )}
+                              </Stack>
+                            );
+                          })() : (
+                            <Typography variant="caption" color="text.secondary">-</Typography>
+                          )}
                         </TableCell>
 
                         <TableCell>
@@ -588,6 +634,31 @@ export const UsersView: React.FC = () => {
                       <Typography variant="caption" color="text.secondary">
                         Organisasi: <strong>{u.company || '-'}</strong>
                       </Typography>
+                      {u.role === 'CLIENT' && (() => {
+                        const activeProjs = getClientActiveProjects(projects, u);
+                        return (
+                          <Box sx={{ mt: 0.5 }}>
+                            <Typography variant="caption" color="text.secondary" display="block">
+                              Proyek Aktif: <strong>{activeProjs.length}</strong>
+                            </Typography>
+                            {activeProjs.length > 0 && (
+                              <Stack direction="row" flexWrap="wrap" gap={0.5} sx={{ mt: 0.5 }}>
+                                {activeProjs.slice(0, 2).map((p) => (
+                                  <Chip
+                                    key={p.id}
+                                    label={`${p.title} (${p.progress}%)`}
+                                    size="small"
+                                    color="info"
+                                    variant="outlined"
+                                    onClick={() => setDashboardTab('projects')}
+                                    sx={{ fontSize: '0.65rem', fontWeight: 700, height: 22 }}
+                                  />
+                                ))}
+                              </Stack>
+                            )}
+                          </Box>
+                        );
+                      })()}
                       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                         <Typography variant="caption" color="text.secondary">
                           Telepon/WA: <strong>{u.phone || '-'}</strong>

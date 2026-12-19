@@ -61,6 +61,7 @@ import { useApp } from '../../context/AppContext';
 import { ClientProject, ProjectPaymentRecord } from '../../types';
 import { getFreelancerFeeForTier } from '../../lib/pricingUtils';
 import { numberToWordsIDR } from '../../lib/documentGenerator';
+import { isNonArchivedProject, isProjectOwnedByClient } from '../../lib/clientProjectRelation';
 
 export const PaymentsView: React.FC = () => {
   const theme = useTheme();
@@ -78,18 +79,7 @@ export const PaymentsView: React.FC = () => {
   // Filter available projects for current user
   const availableProjects = useMemo(() => {
     if (isClientRole) {
-      const emailLower = currentUser?.email?.toLowerCase();
-      const compLower = currentUser?.company?.toLowerCase();
-      const nameLower = currentUser?.name?.toLowerCase();
-
-      return projects.filter((p) => {
-        const matchesClient =
-          (emailLower && p.clientEmail?.toLowerCase() === emailLower) ||
-          (compLower && p.clientName?.toLowerCase().includes(compLower)) ||
-          (nameLower && p.clientName?.toLowerCase().includes(nameLower));
-
-        return matchesClient && !p.isArchived && p.status !== 'ARCHIVED';
-      });
+      return projects.filter((p) => isProjectOwnedByClient(p, currentUser) && isNonArchivedProject(p));
     }
     return projects;
   }, [projects, currentUser, isClientRole]);

@@ -18,8 +18,8 @@ export async function GET() {
         payments: Array.isArray(p.payments)
           ? p.payments
           : typeof p.payments === 'string'
-          ? JSON.parse(p.payments)
-          : [],
+            ? JSON.parse(p.payments)
+            : [],
         totalPaid: p.totalPaid !== null && p.totalPaid !== undefined ? Number(p.totalPaid) : 0,
       }));
       return NextResponse.json({ success: true, data: formatted, fallback: false });
@@ -36,8 +36,8 @@ export async function GET() {
           payments: Array.isArray(p.payments)
             ? p.payments
             : typeof p.payments === 'string'
-            ? JSON.parse(p.payments)
-            : [],
+              ? JSON.parse(p.payments)
+              : [],
           totalPaid: p.totalPaid !== null && p.totalPaid !== undefined ? Number(p.totalPaid) : 0,
         }));
         return NextResponse.json({ success: true, data: formatted, fallback: false });
@@ -57,6 +57,7 @@ export async function POST(request: Request) {
   try {
     const body = await request.json();
     const {
+      clientId,
       clientName,
       clientEmail,
       clientPhone,
@@ -79,6 +80,7 @@ export async function POST(request: Request) {
     const projId = body.id || `proj-${Date.now()}`;
     const newProjData = {
       id: projId,
+      clientId: clientId || null,
       clientName: clientName || '',
       clientEmail: clientEmail || '',
       clientPhone: clientPhone || '',
@@ -128,6 +130,7 @@ export async function PATCH(request: Request) {
     const body = await request.json();
     const {
       id,
+      clientId,
       clientName,
       clientEmail,
       clientPhone,
@@ -152,6 +155,7 @@ export async function PATCH(request: Request) {
     }
 
     const updateData: any = {};
+    if (clientId !== undefined) updateData.clientId = clientId || null;
     if (clientName !== undefined) updateData.clientName = clientName;
     if (clientEmail !== undefined) updateData.clientEmail = clientEmail;
     if (clientPhone !== undefined) updateData.clientPhone = clientPhone;
@@ -187,6 +191,7 @@ export async function PATCH(request: Request) {
         update: updateData,
         create: {
           id,
+          clientId: clientId || null,
           clientName: clientName || 'Klien Sample',
           clientEmail: clientEmail || '',
           clientPhone: clientPhone || '',

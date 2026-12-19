@@ -30,12 +30,12 @@ export interface Portfolio {
 
 export type ProjectStatus = 'PLANNING' | 'IN_PROGRESS' | 'REVIEW' | 'COMPLETED' | 'ARCHIVED';
 
-export type IPWStage = 
-  | 'STAGE_1_DISCOVERY' 
-  | 'STAGE_2_PRE_SALES' 
-  | 'STAGE_3_CONTRACTING' 
-  | 'STAGE_4_DELEGATION' 
-  | 'STAGE_5_EXECUTION' 
+export type IPWStage =
+  | 'STAGE_1_DISCOVERY'
+  | 'STAGE_2_PRE_SALES'
+  | 'STAGE_3_CONTRACTING'
+  | 'STAGE_4_DELEGATION'
+  | 'STAGE_5_EXECUTION'
   | 'STAGE_6_CLOSURE';
 
 export type DocumentType = 'CIF' | 'RSD' | 'MOU' | 'SPK' | 'BAST' | 'HPP' | 'QA';
@@ -55,6 +55,7 @@ export interface ProjectPaymentRecord {
 
 export interface ClientProject {
   id: string;
+  clientId?: string | null;
   clientName: string;
   clientEmail: string;
   clientPhone?: string;
