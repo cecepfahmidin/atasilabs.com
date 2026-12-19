@@ -317,6 +317,35 @@ export const DocumentFormDialog: React.FC<DocumentFormDialogProps> = ({
     });
   };
 
+  const buildMouPaymentScheme = (tierCategory: string, totalInvestment: number) => {
+    const total = Number(totalInvestment) || 0;
+    const isTier1_2 = tierCategory === 'Tier 1-2';
+    const dpPercent = isTier1_2 ? 50 : 30;
+    const midPercent = isTier1_2 ? 0 : 30;
+    const finalPercent = isTier1_2 ? 50 : 40;
+    const dpNominal = Math.round(total * (dpPercent / 100));
+    const midNominal = isTier1_2 ? 0 : Math.round(total * (midPercent / 100));
+    const finalNominal = total - dpNominal - midNominal;
+    return { dpPercent, dpNominal, midPercent, midNominal, finalPercent, finalNominal };
+  };
+
+  const handleMouTierChange = (newTierCategory: string) => {
+    setFormData((prev: any) => ({
+      ...prev,
+      tierCategory: newTierCategory,
+      paymentScheme: buildMouPaymentScheme(newTierCategory, Number(prev?.totalInvestment) || 0),
+    }));
+  };
+
+  const handleMouInvestmentChange = (newTotal: number) => {
+    setFormData((prev: any) => ({
+      ...prev,
+      totalInvestment: newTotal,
+      totalInvestmentTerbilang: numberToWordsIDR(newTotal),
+      paymentScheme: buildMouPaymentScheme(prev?.tierCategory || 'Tier 3-5', newTotal),
+    }));
+  };
+
   const handleSyncFromCIF = () => {
     if (!cifData) {
       showNotification('Data dokumen CIF belum tersedia untuk disinkronkan.', 'warning');
@@ -1456,7 +1485,7 @@ export const DocumentFormDialog: React.FC<DocumentFormDialogProps> = ({
                   size="small"
                   label="Kategori Tier MoU"
                   value={formData?.tierCategory || 'Tier 3-5'}
-                  onChange={(e) => handleChange('tierCategory', e.target.value)}
+                  onChange={(e) => handleMouTierChange(e.target.value)}
                 >
                   <MenuItem value="Tier 1-2">Tier 1-2 (50% DP / 50% Pelunasan)</MenuItem>
                   <MenuItem value="Tier 3-5">Tier 3-5 (30% DP / 30% Progress / 40% Pelunasan)</MenuItem>
@@ -1469,7 +1498,7 @@ export const DocumentFormDialog: React.FC<DocumentFormDialogProps> = ({
                   type="number"
                   label="Total Nilai Investasi (IDR)"
                   value={formData?.totalInvestment || 0}
-                  onChange={(e) => handleChange('totalInvestment', Number(e.target.value))}
+                  onChange={(e) => handleMouInvestmentChange(Number(e.target.value))}
                 />
               </Grid>
               <Grid item xs={12}>

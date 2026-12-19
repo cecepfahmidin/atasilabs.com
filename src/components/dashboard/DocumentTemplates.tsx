@@ -1371,7 +1371,13 @@ export const DocumentTemplates: React.FC<DocumentTemplateProps> = ({
     const party2Name = mou.party2Signature?.auditTrail?.signedBy || mou.clientPic || 'PIC Klien';
     const party2Role = mou.party2Signature?.auditTrail?.signerRole || getDynamicSignerRole(party2Name, mou.clientRole || 'Direktur / Penanggung Jawab Klien');
 
-    const isTier1_2 = mou.tierCategory === 'Tier 1-2' || (mou.paymentScheme?.midPercent === 0 || !mou.paymentScheme?.midPercent);
+    const isTier1_2 =
+      mou.tierCategory === 'Tier 1-2' ||
+      (!mou.tierCategory && (!mou.paymentScheme?.midPercent || mou.paymentScheme?.midPercent === 0));
+    const totalInv = Number(mou.totalInvestment) || 0;
+    const dpNominal = isTier1_2 ? Math.round(totalInv * 0.5) : Math.round(totalInv * 0.3);
+    const midNominal = isTier1_2 ? 0 : Math.round(totalInv * 0.3);
+    const finalNominal = isTier1_2 ? totalInv - dpNominal : totalInv - dpNominal - midNominal;
     const copySummary = `[MEMORANDUM OF UNDERSTANDING (MoU)]\nNomor: ${mou.docNumber}\nPihak 1: ATASILABS (${party1Name} - ${party1Role})\nPihak 2: ${mou.clientCompany} (${party2Name} - ${party2Role})\nTier: ${mou.tierCategory}\nTotal Investasi: Rp ${mou.totalInvestment?.toLocaleString('id-ID')} (${mou.totalInvestmentTerbilang})\nBank: ${mou.bankAccount?.bankName} - ${mou.bankAccount?.accountNumber} a.n. ${mou.bankAccount?.accountHolder}`;
 
     return (
@@ -1587,22 +1593,22 @@ export const DocumentTemplates: React.FC<DocumentTemplateProps> = ({
                     {isTier1_2 ? (
                       <Box sx={{ my: 0.5 }}>
                         <DocListItem num="a." level={2}>
-                          Pembayaran Tahap 1 (uang muka) ditetapkan 50% dari total harga yang telah disepakati sebesar <strong>Rp {mou.paymentScheme?.dpNominal?.toLocaleString('id-ID') || 0}</strong> yang dibayarkan pada saat penandatanganan MoU ini.
+                          Pembayaran Tahap 1 (uang muka) ditetapkan 50% dari total harga yang telah disepakati sebesar <strong>Rp {dpNominal.toLocaleString('id-ID')}</strong> yang dibayarkan pada saat penandatanganan MoU ini.
                         </DocListItem>
                         <DocListItem num="b." level={2}>
-                          Pembayaran Tahap 2 (pelunasan) ditetapkan 50% dari total harga yang telah disepakati sebesar <strong>Rp {mou.paymentScheme?.finalNominal?.toLocaleString('id-ID') || 0}</strong> yang dibayarkan setelah pekerjaan selesai diuji coba dan sebelum penyerahan hak akses utama/deployment live.
+                          Pembayaran Tahap 2 (pelunasan) ditetapkan 50% dari total harga yang telah disepakati sebesar <strong>Rp {finalNominal.toLocaleString('id-ID')}</strong> yang dibayarkan setelah pekerjaan selesai diuji coba dan sebelum penyerahan hak akses utama/deployment live.
                         </DocListItem>
                       </Box>
                     ) : (
                       <Box sx={{ my: 0.5 }}>
                         <DocListItem num="a." level={2}>
-                          Pembayaran Tahap 1 (uang muka) ditetapkan 30% dari total harga yang telah disepakati sebesar <strong>Rp {mou.paymentScheme?.dpNominal?.toLocaleString('id-ID') || 0}</strong> yang dibayarkan pada saat penandatanganan MoU ini.
+                          Pembayaran Tahap 1 (uang muka) ditetapkan 30% dari total harga yang telah disepakati sebesar <strong>Rp {dpNominal.toLocaleString('id-ID')}</strong> yang dibayarkan pada saat penandatanganan MoU ini.
                         </DocListItem>
                         <DocListItem num="b." level={2}>
-                          Pembayaran Tahap 2 (progress development) ditetapkan 30% dari total harga yang telah disepakati sebesar <strong>Rp {mou.paymentScheme?.midNominal?.toLocaleString('id-ID') || 0}</strong> yang dibayarkan setelah desain disetujui dan sistem memasuki tahap akhir.
+                          Pembayaran Tahap 2 (progress development) ditetapkan 30% dari total harga yang telah disepakati sebesar <strong>Rp {midNominal.toLocaleString('id-ID')}</strong> yang dibayarkan setelah desain disetujui dan sistem memasuki tahap akhir.
                         </DocListItem>
                         <DocListItem num="c." level={2}>
-                          Pembayaran Tahap 3 (pelunasan) ditetapkan 40% dari total harga yang telah disepakati sebesar <strong>Rp {mou.paymentScheme?.finalNominal?.toLocaleString('id-ID') || 0}</strong> yang dibayarkan setelah pekerjaan selesai diuji coba dan sebelum penyerahan hak akses utama/deployment live.
+                          Pembayaran Tahap 3 (pelunasan) ditetapkan 40% dari total harga yang telah disepakati sebesar <strong>Rp {finalNominal.toLocaleString('id-ID')}</strong> yang dibayarkan setelah pekerjaan selesai diuji coba dan sebelum penyerahan hak akses utama/deployment live.
                         </DocListItem>
                       </Box>
                     )}
