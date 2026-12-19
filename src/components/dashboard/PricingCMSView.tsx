@@ -487,7 +487,8 @@ export const PricingCMSView: React.FC = () => {
         onClose={() => setIsEditDialogOpen(false)}
         PaperProps={{
           sx: {
-            width: { xs: '100%', sm: 600, md: 680 },
+            width: { xs: '100%', sm: '90vw', md: 860, lg: 980 },
+            maxWidth: '96vw',
             boxSizing: 'border-box',
             display: 'flex',
             flexDirection: 'column',

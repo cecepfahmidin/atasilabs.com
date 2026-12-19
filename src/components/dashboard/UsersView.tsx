@@ -783,7 +783,8 @@ export const UsersView: React.FC = () => {
         onClose={() => setOpenDialog(false)}
         PaperProps={{
           sx: {
-            width: { xs: '100%', sm: 500, md: 580 },
+            width: { xs: '100%', sm: '86vw', md: 760, lg: 840 },
+            maxWidth: '96vw',
             boxSizing: 'border-box',
             display: 'flex',
             flexDirection: 'column',

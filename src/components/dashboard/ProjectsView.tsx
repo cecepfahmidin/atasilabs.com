@@ -1344,7 +1344,8 @@ export const ProjectsView: React.FC = () => {
         onClose={() => setIsDialogOpen(false)}
         PaperProps={{
           sx: {
-            width: { xs: '100%', sm: 540, md: 620 },
+            width: { xs: '100%', sm: '88vw', md: 780, lg: 880 },
+            maxWidth: '96vw',
             boxSizing: 'border-box',
             display: 'flex',
             flexDirection: 'column',

@@ -868,7 +868,8 @@ export const FreelancerFeeView: React.FC = () => {
         onClose={() => setIsPayModalOpen(false)}
         PaperProps={{
           sx: {
-            width: { xs: '100%', sm: 540, md: 620 },
+            width: { xs: '100%', sm: '88vw', md: 780, lg: 860 },
+            maxWidth: '96vw',
             boxSizing: 'border-box',
             display: 'flex',
             flexDirection: 'column',

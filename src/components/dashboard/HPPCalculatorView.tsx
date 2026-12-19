@@ -944,7 +944,8 @@ export const HPPCalculatorView: React.FC = () => {
         onClose={() => setEditingTier(null)}
         PaperProps={{
           sx: {
-            width: { xs: '100%', sm: 600, md: 720 },
+            width: { xs: '100%', sm: '90vw', md: 880, lg: 1000 },
+            maxWidth: '96vw',
             boxSizing: 'border-box',
             display: 'flex',
             flexDirection: 'column',

@@ -1890,7 +1890,8 @@ export const PaymentsView: React.FC = () => {
         onClose={() => setFreelancerPayoutDialogOpen(false)}
         PaperProps={{
           sx: {
-            width: { xs: '100%', sm: 540, md: 620 },
+            width: { xs: '100%', sm: '88vw', md: 780, lg: 860 },
+            maxWidth: '96vw',
             boxSizing: 'border-box',
             display: 'flex',
             flexDirection: 'column',
@@ -2111,7 +2112,8 @@ export const PaymentsView: React.FC = () => {
         onClose={() => setPaymentDialogOpen(false)}
         PaperProps={{
           sx: {
-            width: { xs: '100%', sm: 540, md: 640 },
+            width: { xs: '100%', sm: '88vw', md: 780, lg: 880 },
+            maxWidth: '96vw',
             boxSizing: 'border-box',
             display: 'flex',
             flexDirection: 'column',
@@ -2704,7 +2706,8 @@ export const PaymentsView: React.FC = () => {
         PaperProps={{
           className: 'invoice-drawer-paper',
           sx: {
-            width: { xs: '100%', sm: 600, md: 720 },
+            width: { xs: '100%', sm: '90vw', md: 860, lg: 960 },
+            maxWidth: '96vw',
             boxSizing: 'border-box',
             backgroundColor: theme.palette.background.paper,
             backgroundImage: 'none',

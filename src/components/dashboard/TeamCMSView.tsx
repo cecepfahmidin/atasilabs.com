@@ -659,7 +659,8 @@ export const TeamCMSView: React.FC = () => {
         onClose={() => setOpenDialog(false)}
         PaperProps={{
           sx: {
-            width: { xs: '100%', sm: 600, md: 720 },
+            width: { xs: '100%', sm: '88vw', md: 820, lg: 920 },
+            maxWidth: '96vw',
             boxSizing: 'border-box',
             display: 'flex',
             flexDirection: 'column',

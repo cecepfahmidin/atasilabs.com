@@ -345,7 +345,8 @@ export const PortfolioCMSView: React.FC = () => {
         onClose={() => setIsDialogOpen(false)}
         PaperProps={{
           sx: {
-            width: { xs: '100%', sm: 560, md: 660 },
+            width: { xs: '100%', sm: '88vw', md: 780, lg: 880 },
+            maxWidth: '96vw',
             boxSizing: 'border-box',
             display: 'flex',
             flexDirection: 'column',

@@ -328,7 +328,8 @@ export const DocumentFormDialog: React.FC<DocumentFormDialogProps> = ({
       onClose={onClose}
       PaperProps={{
         sx: {
-          width: { xs: '100%', sm: 600, md: 720 },
+          width: { xs: '100%', sm: '92vw', md: 920, lg: 1080 },
+          maxWidth: '96vw',
           boxSizing: 'border-box',
           display: 'flex',
           flexDirection: 'column',
