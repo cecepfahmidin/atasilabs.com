@@ -701,6 +701,7 @@ export const DocumentsWorkflowView: React.FC = () => {
           type={activeDocType}
           initialData={getActiveDocData()}
           onSave={handleSaveDocument}
+          cifData={cifData}
         />
 
         {/* Signature Canvas & Audit Trail Dialog */}

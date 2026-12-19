@@ -18,7 +18,7 @@ import {
   FormControlLabel,
   Checkbox,
 } from '@mui/material';
-import { Close as CloseIcon, Add as AddIcon, Delete as DeleteIcon } from '@mui/icons-material';
+import { Close as CloseIcon, Add as AddIcon, Delete as DeleteIcon, Sync as SyncIcon } from '@mui/icons-material';
 import { CIFData, RSDData, MoUData, SPKData, BASTData, RSDFeatureItem, RSDTechComponent, RSDMilestone, QAData, QATestItem } from '../../types';
 import { useApp } from '../../context/AppContext';
 import { getPriceForTier, getFreelancerFeeForTier, inferTierFromFee, getDynamicHppMatrix } from '../../lib/pricingUtils';
@@ -31,6 +31,7 @@ interface DocumentFormDialogProps {
   type: 'CIF' | 'RSD' | 'MOU' | 'SPK' | 'BAST' | 'QA';
   initialData: CIFData | RSDData | MoUData | SPKData | BASTData | QAData;
   onSave: (type: 'CIF' | 'RSD' | 'MOU' | 'SPK' | 'BAST' | 'QA', data: any) => void;
+  cifData?: CIFData;
 }
 
 export const DocumentFormDialog: React.FC<DocumentFormDialogProps> = ({
@@ -39,8 +40,9 @@ export const DocumentFormDialog: React.FC<DocumentFormDialogProps> = ({
   type,
   initialData,
   onSave,
+  cifData,
 }) => {
-  const { users, pricingTiers } = useApp();
+  const { users, pricingTiers, showNotification } = useApp();
   const [formData, setFormData] = useState<any>(initialData);
 
   useEffect(() => {
@@ -315,6 +317,68 @@ export const DocumentFormDialog: React.FC<DocumentFormDialogProps> = ({
     });
   };
 
+  const handleSyncFromCIF = () => {
+    if (!cifData) {
+      showNotification('Data dokumen CIF belum tersedia untuk disinkronkan.', 'warning');
+      return;
+    }
+
+    const inScopeParts: string[] = [];
+    if (cifData.pageStructure?.trim()) {
+      inScopeParts.push(`Struktur Halaman: ${cifData.pageStructure.trim()}`);
+    }
+    if (cifData.mainFeatures?.trim()) {
+      inScopeParts.push(`Fitur Utama: ${cifData.mainFeatures.trim()}`);
+    }
+    if (cifData.scopeOthers?.trim()) {
+      inScopeParts.push(`Ruang Lingkup Lainnya: ${cifData.scopeOthers.trim()}`);
+    }
+
+    const cleanDomain = cifData.websiteUrl?.trim();
+    const syncedFields: string[] = [];
+
+    setFormData((prev: any) => {
+      const next = { ...prev };
+
+      const applyIfFilled = (rsdKey: string, value: string | undefined, label: string) => {
+        if (value && value.trim()) {
+          next[rsdKey] = value.trim();
+          syncedFields.push(label);
+        }
+      };
+
+      applyIfFilled('clientName', cifData.clientName, 'Nama Klien');
+      applyIfFilled('clientPic', cifData.picName, 'PIC Klien');
+      applyIfFilled('clientContact', cifData.contact, 'Kontak Klien');
+      applyIfFilled('domain', cleanDomain, 'Domain');
+      applyIfFilled('tier', cifData.tier, 'Tier');
+      applyIfFilled('businessContext', cifData.projectSummary, 'Konteks Bisnis');
+      applyIfFilled('projectGoals', cifData.primaryGoals, 'Tujuan Proyek');
+
+      if (inScopeParts.length > 0) {
+        next.inScope = inScopeParts.join('\n\n');
+        syncedFields.push('In-Scope');
+      }
+
+      if (cifData.techFramework?.trim() && (!prev?.solutionSummary || !prev.solutionSummary.includes(cifData.techFramework.trim()))) {
+        next.solutionSummary = `Solusi sistem dibangun menggunakan arsitektur/teknologi: ${cifData.techFramework.trim()}.${cifData.targetAudience?.trim() ? ` Target pengguna: ${cifData.targetAudience.trim()}.` : ''}`;
+        syncedFields.push('Ringkasan Solusi');
+      }
+
+      next.updatedAt = new Date().toISOString();
+      return next;
+    });
+
+    if (syncedFields.length > 0) {
+      showNotification(
+        `Berhasil sinkronisasi ${syncedFields.length} field dari dokumen CIF (${syncedFields.slice(0, 4).join(', ')}${syncedFields.length > 4 ? ', ...' : ''}). Klik Simpan untuk menyimpan perubahan.`,
+        'success'
+      );
+    } else {
+      showNotification('Dokumen CIF belum memiliki data yang dapat disinkronkan.', 'info');
+    }
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     onSave(type, formData);
@@ -336,16 +400,32 @@ export const DocumentFormDialog: React.FC<DocumentFormDialogProps> = ({
         },
       }}
     >
-      <Box sx={{ m: 0, p: 2.5, px: 3, display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: (t) => `1px solid ${t.palette.divider}` }}>
+      <Box sx={{ m: 0, p: 2.5, px: 3, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1.5, flexWrap: 'wrap', borderBottom: (t) => `1px solid ${t.palette.divider}` }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
           <Chip label={type} color="primary" size="small" sx={{ fontWeight: 800 }} />
           <Typography variant="h6" sx={{ fontWeight: 800 }}>
             Form Generator & Editor Dokumen {type}
           </Typography>
         </Box>
-        <IconButton onClick={onClose} size="small">
-          <CloseIcon />
-        </IconButton>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+          {type === 'RSD' && cifData && (
+            <Tooltip title="Tarik data klien, konteks bisnis, tujuan, tier, domain, dan ruang lingkup dari dokumen CIF proyek ini" arrow>
+              <Button
+                variant="outlined"
+                color="info"
+                size="small"
+                startIcon={<SyncIcon />}
+                onClick={handleSyncFromCIF}
+                sx={{ fontWeight: 700, textTransform: 'none', borderRadius: 2 }}
+              >
+                Sync Data dari CIF
+              </Button>
+            </Tooltip>
+          )}
+          <IconButton onClick={onClose} size="small">
+            <CloseIcon />
+          </IconButton>
+        </Box>
       </Box>
 
       <Box sx={{ flexGrow: 1, overflowY: 'auto', p: 3 }}>
