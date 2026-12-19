@@ -133,6 +133,8 @@ export const DocumentsWorkflowView: React.FC = () => {
   const [bastData, setBastData] = useState<BASTData>(INITIAL_BAST_DATA[0]);
   const [qaData, setQaData] = useState<QAData>(INITIAL_QA_DATA[0]);
 
+  const [isDocsLoaded, setIsDocsLoaded] = useState(false);
+
   // Dialog States
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [isSigDialogOpen, setIsSigDialogOpen] = useState(false);
@@ -158,6 +160,7 @@ export const DocumentsWorkflowView: React.FC = () => {
       };
 
       applyDocs({});
+      setIsDocsLoaded(false);
 
       fetch(`/api/documents?projectId=${selectedProjectId}`)
         .then((res) => res.json())
@@ -166,7 +169,8 @@ export const DocumentsWorkflowView: React.FC = () => {
             applyDocs(res.data);
           }
         })
-        .catch((e) => console.error('Document DB fetch error:', e));
+        .catch((e) => console.error('Document DB fetch error:', e))
+        .finally(() => setIsDocsLoaded(true));
 
       // ⚡ Realtime event listener for cross-client document updates
       const handleDocUpdateEvent = (e: Event) => {
@@ -182,6 +186,33 @@ export const DocumentsWorkflowView: React.FC = () => {
       };
     }
   }, [selectedProjectId, projects]);
+
+  const isSignedByAtasilabs = (doc: any) =>
+    Boolean(doc?.party1Signature?.signatureBase64 || doc?.party1Signature?.auditTrail);
+
+  const visibleDocTabs = [
+    { id: 'CIF', label: '1. CIF Intake', color: '#64748b', data: cifData },
+    { id: 'RSD', label: '2. RSD Spec', color: '#06b6d4', data: rsdData },
+    { id: 'MOU', label: '3. MoU Kontrak', color: '#f59e0b', data: mouData },
+    { id: 'SPK', label: '4. SPK Freelancer', color: '#3b82f6', internalOnly: true, data: spkData },
+    { id: 'QA', label: '5. QA & UAT', color: '#ec4899', data: qaData },
+    { id: 'BAST', label: '6. BAST Selesai', color: '#10b981', data: bastData },
+  ].filter((doc) => {
+    if (isClientRole && (doc.internalOnly || !isSignedByAtasilabs(doc.data))) return false;
+    if (isFreelancerRole && !['RSD', 'SPK', 'QA'].includes(doc.id)) return false;
+    return true;
+  });
+
+  // Ensure client cannot stay on an unsigned document tab
+  useEffect(() => {
+    if (isClientRole && isDocsLoaded && visibleDocTabs.length > 0) {
+      if (!visibleDocTabs.some((d) => d.id === activeDocType)) {
+        const firstId = visibleDocTabs[0].id as any;
+        setActiveDocType(firstId);
+        setSelectedDocumentType(firstId);
+      }
+    }
+  }, [isClientRole, isDocsLoaded, activeDocType, cifData, rsdData, mouData, qaData, bastData]);
 
   // Active document for preview
   const getActiveDocData = () => {
@@ -575,20 +606,7 @@ export const DocumentsWorkflowView: React.FC = () => {
             Pilih Dokumen Administrasi Operasional:
           </Typography>
           <Grid container spacing={{ xs: 1, sm: 1.5 }}>
-            {[
-              { id: 'CIF', label: '1. CIF Intake', color: '#64748b' },
-              { id: 'RSD', label: '2. RSD Spec', color: '#06b6d4' },
-              { id: 'MOU', label: '3. MoU Kontrak', color: '#f59e0b' },
-              { id: 'SPK', label: '4. SPK Freelancer', color: '#3b82f6', internalOnly: true },
-              { id: 'QA', label: '5. QA & UAT', color: '#ec4899' },
-              { id: 'BAST', label: '6. BAST Selesai', color: '#10b981' },
-            ]
-              .filter((doc) => {
-                if (isClientRole && doc.internalOnly) return false;
-                if (isFreelancerRole && !['RSD', 'SPK', 'QA'].includes(doc.id)) return false;
-                return true;
-              })
-              .map((doc) => (
+            {visibleDocTabs.map((doc) => (
                 <Grid item xs={6} sm={4} md={2} key={doc.id}>
                   <Button
                     fullWidth
@@ -620,24 +638,42 @@ export const DocumentsWorkflowView: React.FC = () => {
         </Paper>
 
         {/* Document Preview Component */}
-        <Box
-          className="document-paper-wrapper"
-          sx={{
-            width: '100%',
-            maxWidth: '100%',
-            overflowX: 'auto',
-            WebkitOverflowScrolling: 'touch',
-            pb: 2,
-          }}
-        >
-          <DocumentTemplates
-            type={activeDocType}
-            data={getActiveDocData()}
-            onSignParty1={() => handleOpenSignatureDialog('Pihak Pertama')}
-            onSignParty2={() => handleOpenSignatureDialog('Pihak Kedua')}
-            onUpdateQA={(updatedQA) => handleSaveDocument('QA', updatedQA)}
-          />
-        </Box>
+        {isClientRole && !isDocsLoaded ? (
+          <Paper elevation={0} sx={{ p: 4, textAlign: 'center', borderRadius: 3, border: `1px dashed ${theme.palette.divider}` }}>
+            <Typography variant="body2" color="text.secondary">
+              Memuat status dokumen proyek...
+            </Typography>
+          </Paper>
+        ) : isClientRole && visibleDocTabs.length === 0 ? (
+          <Paper elevation={0} sx={{ p: 5, textAlign: 'center', borderRadius: 3.5, border: `1px dashed ${theme.palette.divider}` }}>
+            <DescriptionIcon sx={{ fontSize: 48, color: 'text.disabled', mb: 1.5 }} />
+            <Typography variant="h6" sx={{ fontWeight: 800, mb: 0.5 }}>
+              Belum Ada Dokumen Tersedia
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 480, mx: 'auto' }}>
+              Dokumen proyek hanya akan ditampilkan di sini setelah resmi ditandatangani oleh pihak Atasilabs.
+            </Typography>
+          </Paper>
+        ) : (
+          <Box
+            className="document-paper-wrapper"
+            sx={{
+              width: '100%',
+              maxWidth: '100%',
+              overflowX: 'auto',
+              WebkitOverflowScrolling: 'touch',
+              pb: 2,
+            }}
+          >
+            <DocumentTemplates
+              type={activeDocType}
+              data={getActiveDocData()}
+              onSignParty1={() => handleOpenSignatureDialog('Pihak Pertama')}
+              onSignParty2={() => handleOpenSignatureDialog('Pihak Kedua')}
+              onUpdateQA={(updatedQA) => handleSaveDocument('QA', updatedQA)}
+            />
+          </Box>
+        )}
 
         {/* Form Dialog Generator */}
         <DocumentFormDialog

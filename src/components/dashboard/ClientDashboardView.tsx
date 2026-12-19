@@ -114,6 +114,33 @@ export const ClientDashboardView: React.FC = () => {
   const selectedProject: ClientProject | undefined =
     availableProjects.find((p) => p.id === selectedProjectId) || availableProjects[0];
 
+  // Saved project documents fetched from DB (includes party1Signature / party2Signature)
+  const [savedProjectDocs, setSavedProjectDocs] = useState<Record<string, any>>({});
+  const [isLoadingDocs, setIsLoadingDocs] = useState(false);
+
+  useEffect(() => {
+    if (!selectedProject?.id) {
+      setSavedProjectDocs({});
+      return;
+    }
+    let cancelled = false;
+    setIsLoadingDocs(true);
+    fetch(`/api/documents?projectId=${selectedProject.id}`)
+      .then((res) => res.json())
+      .then((res) => {
+        if (!cancelled) {
+          setSavedProjectDocs(res?.success && res.data ? res.data : {});
+        }
+      })
+      .catch((e) => console.error('ClientDashboard document fetch error:', e))
+      .finally(() => {
+        if (!cancelled) setIsLoadingDocs(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedProject?.id]);
+
   // Signature Dialog State
   const [signatureModal, setSignatureModal] = useState<{
     open: boolean;
@@ -389,10 +416,18 @@ export const ClientDashboardView: React.FC = () => {
 
   const [refreshTrigger, setRefreshTrigger] = useState(0);
 
-  // Generate Document set for the selected project
+  // Generate Document set for the selected project merged with DB-saved docs
   const docs = useMemo(() => {
-    return generateAutoDocumentsForProject(selectedProject);
-  }, [selectedProject, refreshTrigger]);
+    const auto = generateAutoDocumentsForProject(selectedProject);
+    return {
+      cif: savedProjectDocs?.cif || auto.cif,
+      rsd: savedProjectDocs?.rsd || auto.rsd,
+      mou: savedProjectDocs?.mou || auto.mou,
+      spk: savedProjectDocs?.spk || auto.spk,
+      bast: savedProjectDocs?.bast || auto.bast,
+      qa: savedProjectDocs?.qa || auto.qa,
+    };
+  }, [selectedProject, savedProjectDocs, refreshTrigger]);
 
   const stageCfg = getStageFromProgress(selectedProject.progress, selectedProject.ipwStage);
   const activeStepIndex = IPW_STAGES_LIST.findIndex((s) => s.stage === stageCfg.stage);
@@ -460,9 +495,9 @@ export const ClientDashboardView: React.FC = () => {
 
   const displayedRealStatus = getStageRealStatus(currentDisplayedIndex);
 
-  const handleOpenDoc = (docType: 'CIF' | 'RSD' | 'MOU' | 'SPK' | 'BAST') => {
+  const handleOpenDoc = (docType: 'CIF' | 'RSD' | 'MOU' | 'SPK' | 'BAST' | 'QA') => {
     setSelectedDocumentProjectId(selectedProject.id);
-    setSelectedDocumentType(docType);
+    setSelectedDocumentType(docType as any);
     setDashboardTab('documents');
   };
 
@@ -479,6 +514,9 @@ export const ClientDashboardView: React.FC = () => {
     const handleDocUpdateEvent = (e: Event) => {
       const customEvent = e as CustomEvent;
       if (customEvent.detail && customEvent.detail.projectId === selectedProject?.id) {
+        if (customEvent.detail.data) {
+          setSavedProjectDocs((prev) => ({ ...prev, ...customEvent.detail.data }));
+        }
         setRefreshTrigger((prev) => prev + 1);
       }
     };
@@ -493,7 +531,7 @@ export const ClientDashboardView: React.FC = () => {
       const currentAuto = generateAutoDocumentsForProject(selectedProject);
 
       const docTypeKey = signatureModal.docType.toLowerCase() as 'cif' | 'rsd' | 'mou' | 'spk' | 'bast' | 'qa';
-      const targetDoc = currentAuto[docTypeKey];
+      const targetDoc = savedProjectDocs?.[docTypeKey] || currentAuto[docTypeKey];
 
       const newName = sigData.auditTrail?.signedBy || currentUser?.name || selectedProject.clientName;
       const newRole = sigData.auditTrail?.signerRole || currentUser?.company || 'Klien / Pihak Kedua';
@@ -507,8 +545,10 @@ export const ClientDashboardView: React.FC = () => {
       };
 
       const updatedProjectDocs = {
+        ...savedProjectDocs,
         [docTypeKey]: updatedDoc,
       };
+      setSavedProjectDocs(updatedProjectDocs);
 
       // ⚡ Dual Sync to Database API & Supabase Realtime Broadcast
       fetch('/api/documents', {
@@ -534,6 +574,10 @@ export const ClientDashboardView: React.FC = () => {
     }
   };
 
+  // Helper: only show docs on client dashboard once signed by Atasilabs (party1Signature)
+  const isSignedByAtasilabs = (doc: any) =>
+    Boolean(doc?.party1Signature?.signatureBase64 || doc?.party1Signature?.auditTrail);
+
   // Status documents check
   const documentList = [
     {
@@ -542,6 +586,7 @@ export const ClientDashboardView: React.FC = () => {
       title: 'Client Intake Form (CIF)',
       desc: 'Spesifikasi awal kebutuhan, target launching, dan paket layanan',
       data: docs.cif,
+      party1Signed: isSignedByAtasilabs(docs.cif),
       party2Signed: !!docs.cif?.party2Signature,
     },
     {
@@ -550,6 +595,7 @@ export const ClientDashboardView: React.FC = () => {
       title: 'Requirement Specification Document (RSD)',
       desc: 'Spesifikasi teknis, daftar fitur fungsional, dan arsitektur',
       data: docs.rsd,
+      party1Signed: isSignedByAtasilabs(docs.rsd),
       party2Signed: !!docs.rsd?.party2Signature,
     },
     {
@@ -558,6 +604,7 @@ export const ClientDashboardView: React.FC = () => {
       title: 'Memorandum of Understanding (MoU)',
       desc: 'Surat perjanjian kerja sama, nilai investasi, dan skema pembayaran',
       data: docs.mou,
+      party1Signed: isSignedByAtasilabs(docs.mou),
       party2Signed: !!docs.mou?.party2Signature,
       requiresSignature: true,
     },
@@ -567,6 +614,7 @@ export const ClientDashboardView: React.FC = () => {
       title: 'Quality Assurance & UAT Checklist Report',
       desc: 'Laporan pengujian fitur, security RLS policies, dan kriteria UAT',
       data: docs.qa,
+      party1Signed: isSignedByAtasilabs(docs.qa),
       party2Signed: !!docs.qa?.party2Signature,
     },
     {
@@ -575,15 +623,19 @@ export const ClientDashboardView: React.FC = () => {
       title: 'Berita Acara Serah Terima (BAST)',
       desc: 'Dokumen serah terima aset digital, link staging, dan akses admin',
       data: docs.bast,
+      party1Signed: isSignedByAtasilabs(docs.bast),
       party2Signed: !!docs.bast?.party2Signature,
       requiresSignature: true,
     },
   ];
 
-  const signatureRequiredDocs = documentList.filter((d) => d.requiresSignature);
+  // Hide documents that have not been signed by Atasilabs yet
+  const visibleDocumentList = documentList.filter((d) => d.party1Signed);
+
+  const signatureRequiredDocs = visibleDocumentList.filter((d) => d.requiresSignature);
   const signedDocs = signatureRequiredDocs.filter((d) => d.party2Signed);
   const pendingDocs = signatureRequiredDocs.filter((d) => !d.party2Signed);
-  const pendingSignatureDoc = documentList.find((d) => d.requiresSignature && !d.party2Signed);
+  const pendingSignatureDoc = visibleDocumentList.find((d) => d.requiresSignature && !d.party2Signed);
 
   return (
     <Box sx={{ width: '100%' }}>
@@ -1033,7 +1085,24 @@ export const ClientDashboardView: React.FC = () => {
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {documentList.map((docItem) => (
+                  {isLoadingDocs ? (
+                    <TableRow>
+                      <TableCell colSpan={3} align="center" sx={{ py: 4 }}>
+                        <Typography variant="body2" color="text.secondary">
+                          Memuat status dokumen...
+                        </Typography>
+                      </TableCell>
+                    </TableRow>
+                  ) : visibleDocumentList.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={3} align="center" sx={{ py: 4 }}>
+                        <Typography variant="body2" color="text.secondary">
+                          Belum ada dokumen yang ditandatangani oleh pihak Atasilabs. Dokumen akan tampil di sini setelah resmi ditandatangani.
+                        </Typography>
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    visibleDocumentList.map((docItem) => (
                     <TableRow key={docItem.type} hover>
                       <TableCell>
                         <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
@@ -1095,14 +1164,29 @@ export const ClientDashboardView: React.FC = () => {
                         </Stack>
                       </TableCell>
                     </TableRow>
-                  ))}
+                    ))
+                  )}
                 </TableBody>
               </Table>
             </TableContainer>
 
             {/* Mobile Card View */}
             <Stack spacing={1.5} sx={{ display: { xs: 'flex', md: 'none' } }}>
-              {documentList.map((docItem) => (
+              {isLoadingDocs ? (
+                <Typography variant="body2" color="text.secondary" align="center" sx={{ py: 3 }}>
+                  Memuat status dokumen...
+                </Typography>
+              ) : visibleDocumentList.length === 0 ? (
+                <Paper
+                  variant="outlined"
+                  sx={{ p: 3, borderRadius: 3, textAlign: 'center', borderStyle: 'dashed' }}
+                >
+                  <Typography variant="body2" color="text.secondary">
+                    Belum ada dokumen yang ditandatangani oleh pihak Atasilabs. Dokumen akan tampil di sini setelah resmi ditandatangani.
+                  </Typography>
+                </Paper>
+              ) : (
+                visibleDocumentList.map((docItem) => (
                 <Paper
                   key={docItem.type}
                   variant="outlined"
@@ -1174,7 +1258,8 @@ export const ClientDashboardView: React.FC = () => {
                     )}
                   </Box>
                 </Paper>
-              ))}
+                ))
+              )}
             </Stack>
           </Paper>
 
